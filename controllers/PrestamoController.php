@@ -22,31 +22,45 @@ class PrestamoController
 
     public function solicitar()
     {
-        $documento = (int) ($_SESSION['usuario_id'] ?? 0);
-
-        if ($this->model->tieneActivo($documento)) {
-            $error = 'Ya tienes un préstamo activo o pendiente.';
-        }
-
+        $documento = (string) ($_SESSION['documento'] ?? '');
         require __DIR__ . '/../vistas/prestamos/solicitar.php';
     }
 
     public function solicitarPost()
     {
-        $documento = (int) ($_SESSION['usuario_id'] ?? 0);
+        $documento = trim($_POST['documento'] ?? '');
+        $documentoId = filter_var($documento, FILTER_VALIDATE_INT);
         $horas = filter_input(INPUT_POST, 'horas_soli', FILTER_VALIDATE_INT);
         $turno = filter_input(INPUT_POST, 'turno', FILTER_VALIDATE_INT);
         $turno = ($turno === false || $turno === null) ? null : (int) $turno;
+        $error = null;
 
-        if ($horas === false || $horas === null || $horas < 1) {
+        if ($documentoId === false || $documentoId < 1) {
+            $error = 'Ingresa un número de documento válido.';
+        } elseif ($horas === false || $horas === null || $horas < 1) {
             $error = 'Debes indicar una cantidad de horas válida.';
+        } else {
+            $usuario = $this->usuarios->obtenerPorDocumento((int) $documentoId);
+
+            if (!$usuario) {
+                $error = 'No existe un usuario registrado con ese documento.';
+            } elseif ($usuario['estado_apre'] !== 'activo') {
+                $error = 'El aprendiz no está activo.';
+            } elseif (($usuario['rol'] ?? '') !== 'aprendiz') {
+                $error = 'El usuario no tiene el rol de aprendiz.';
+            } elseif ($this->model->tieneActivo((int) $documentoId)) {
+                $error = 'El aprendiz ya tiene un préstamo activo o pendiente.';
+            }
+        }
+
+        if ($error !== null) {
             require __DIR__ . '/../vistas/prestamos/solicitar.php';
             return;
         }
 
         try {
-            $resultado = $this->model->solicitarAutomatico($documento, (int) $horas, $turno);
-            header('Location: index.php?action=prestamos_index&ok=' . ($resultado === 'en_cola' ? 4 : 1));
+            $resultado = $this->model->solicitarAutomatico((int) $documentoId, (int) $horas, $turno);
+            header('Location: index.php?action=prestamos_solicitar&ok=' . ($resultado === 'en_cola' ? 4 : 1));
             exit;
         } catch (Throwable $e) {
             $error = $e->getMessage();
@@ -102,27 +116,54 @@ class PrestamoController
 
     public function devolver()
     {
-        $documento = (int) ($_SESSION['usuario_id'] ?? 0);
-        $prestamos = $this->model->listarAprobadosPorUsuario($documento);
+        $documentoRaw = trim((string) ($_GET['documento'] ?? ($_SESSION['documento'] ?? '')));
+        $busquedaSolicitada = array_key_exists('documento', $_GET);
+        $prestamos = [];
+        $usuario = null;
+        $error = null;
+
+        if ($busquedaSolicitada) {
+            $documento = filter_var($documentoRaw, FILTER_VALIDATE_INT);
+
+            if ($documentoRaw === '') {
+                $error = 'Ingresa el número de documento del aprendiz.';
+            } elseif ($documento === false || $documento < 1) {
+                $error = 'Ingresa un número de documento válido.';
+            } else {
+                $usuario = $this->usuarios->obtenerPorDocumento((int) $documento);
+
+                if (!$usuario) {
+                    $error = 'No existe un usuario registrado con ese documento.';
+                } else {
+                    $prestamos = $this->model->listarAprobadosPorUsuario((int) $documento);
+                }
+            }
+        }
+
         require __DIR__ . '/../vistas/prestamos/devolver.php';
     }
 
     public function devolverPost()
     {
         $id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
-        $documento = (int) ($_SESSION['usuario_id'] ?? 0);
+        $documento = filter_input(INPUT_POST, 'documento', FILTER_VALIDATE_INT);
+        $destino = 'index.php?action=prestamos_devolver';
 
-        if (!$id) {
-            header('Location: index.php?action=prestamos_devolver');
+        if ($documento) {
+            $destino .= '&documento=' . (int) $documento;
+        }
+
+        if (!$id || !$documento) {
+            header('Location: ' . $destino . '&ok=0');
             exit;
         }
 
         try {
-            $this->model->devolver($id, $documento);
-            header('Location: index.php?action=prestamos_index&ok=5');
+            $this->model->devolver($id, (int) $documento);
+            header('Location: ' . $destino . '&ok=5');
             exit;
         } catch (Throwable $e) {
-            header('Location: index.php?action=prestamos_devolver&ok=0');
+            header('Location: ' . $destino . '&ok=0');
             exit;
         }
     }

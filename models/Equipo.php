@@ -6,7 +6,7 @@
  */
 class Equipo
 {
-    public const ESTADOS = ['disponible', 'separado por turno', 'mantenimiento', 'prestado'];
+    public const ESTADOS = ['disponible', 'mantenimiento', 'prestado'];
 
     private PDO $pdo;
 

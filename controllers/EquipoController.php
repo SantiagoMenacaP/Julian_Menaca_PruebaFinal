@@ -2,13 +2,17 @@
 
 class EquipoController
 {
-    private const ESTADOS = ['disponible', 'separado por turno', 'mantenimiento'];
+    private const ESTADOS = ['disponible', 'mantenimiento', 'prestado'];
+    private const ESTADOS_MANUALES = ['disponible', 'mantenimiento'];
+    private const ESTADOS_AUTOMATICOS = ['prestado'];
 
     private Equipo $model;
+    private Catalogo $catalogos;
 
-    public function __construct(Equipo $model)
+    public function __construct(Equipo $model, Catalogo $catalogos)
     {
         $this->model = $model;
+        $this->catalogos = $catalogos;
     }
 
     public function index()
@@ -19,6 +23,10 @@ class EquipoController
 
     public function crear()
     {
+        $tipos_pc = $this->catalogos->listarTiposPc();
+        $ambientes = $this->catalogos->listarAmbientes();
+        $estadoBloqueado = false;
+
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $serial = trim($_POST['serial_pc'] ?? '');
             $idTipo = filter_input(INPUT_POST, 'id_tipo_pc', FILTER_VALIDATE_INT);
@@ -76,14 +84,27 @@ class EquipoController
             exit;
         }
 
+        $tipos_pc = $this->catalogos->listarTiposPc();
+        $ambientes = $this->catalogos->listarAmbientes();
+        $estadoActual = (string) $equipo['estado_pc'];
+        $estadoBloqueado = in_array($estadoActual, self::ESTADOS_AUTOMATICOS, true);
+
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $idTipo = filter_input(INPUT_POST, 'id_tipo_pc', FILTER_VALIDATE_INT);
             $marca = trim($_POST['marca_pc'] ?? '');
             $modelo = trim($_POST['model_pc'] ?? '');
             $idAmbiente = filter_input(INPUT_POST, 'id_ambiente', FILTER_VALIDATE_INT);
-            $estado = trim($_POST['estado_pc'] ?? '');
+            $estado = $estadoBloqueado ? $estadoActual : trim($_POST['estado_pc'] ?? '');
 
-            $error = $this->validarEquipo($serial, $idTipo, $marca, $modelo, $idAmbiente, $estado);
+            $error = $this->validarEquipo(
+                $serial,
+                $idTipo,
+                $marca,
+                $modelo,
+                $idAmbiente,
+                $estado,
+                $estadoBloqueado
+            );
 
             if ($error === null) {
                 $this->model->id_tipo_pc = (int) $idTipo;
@@ -145,7 +166,8 @@ class EquipoController
         string $marca,
         string $modelo,
         $idAmbiente,
-        string $estado
+        string $estado,
+        bool $estadoBloqueado = false
     ): ?string {
         if ($serial === '' || $marca === '' || $modelo === '') {
             return 'El serial, la marca y el modelo son obligatorios.';
@@ -155,7 +177,9 @@ class EquipoController
             return 'Selecciona un tipo de equipo y un ambiente válidos.';
         }
 
-        if (!in_array($estado, self::ESTADOS, true)) {
+        $estadosValidos = $estadoBloqueado ? self::ESTADOS : self::ESTADOS_MANUALES;
+
+        if (!in_array($estado, $estadosValidos, true)) {
             return 'El estado del equipo no es válido.';
         }
 

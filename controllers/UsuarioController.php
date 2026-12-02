@@ -6,11 +6,13 @@ class UsuarioController
 
     private Usuario $model;
     private Multa $multas;
+    private Catalogo $catalogos;
 
-    public function __construct(Usuario $model, Multa $multas)
+    public function __construct(Usuario $model, Multa $multas, Catalogo $catalogos)
     {
         $this->model = $model;
         $this->multas = $multas;
+        $this->catalogos = $catalogos;
     }
 
     public function index()
@@ -127,6 +129,8 @@ class UsuarioController
             header('Location: index.php?action=usuarios_index');
             exit;
         }
+
+        $formaciones = $this->catalogos->listarFormaciones();
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $nombre = trim($_POST['nombres_aprendiz'] ?? '');

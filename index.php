@@ -9,6 +9,7 @@ require_once __DIR__ . '/models/Equipo.php';
 require_once __DIR__ . '/models/Prestamo.php';
 require_once __DIR__ . '/models/ColaEspera.php';
 require_once __DIR__ . '/models/Multa.php';
+require_once __DIR__ . '/models/Catalogo.php';
 require_once __DIR__ . '/controllers/AuthController.php';
 require_once __DIR__ . '/controllers/UsuarioController.php';
 require_once __DIR__ . '/controllers/EquipoController.php';
@@ -20,11 +21,12 @@ $usuarioModel  = new Usuario($pdo);
 $equiposModel  = new Equipo($pdo);
 $colaModel     = new ColaEspera($pdo);
 $multasModel   = new Multa($pdo);
+$catalogosModel = new Catalogo($pdo);
 $prestamoModel = new Prestamo($pdo, $equiposModel, $colaModel);
 
 $authController      = new AuthController($usuarioModel);
-$usuariosController  = new UsuarioController($usuarioModel, $multasModel);
-$equiposController   = new EquipoController($equiposModel);
+$usuariosController  = new UsuarioController($usuarioModel, $multasModel, $catalogosModel);
+$equiposController   = new EquipoController($equiposModel, $catalogosModel);
 $prestamosController = new PrestamoController($prestamoModel, $usuarioModel, $colaModel);
 
 $action = $_GET['action'] ?? 'login';

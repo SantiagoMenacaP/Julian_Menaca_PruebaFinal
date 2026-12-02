@@ -80,18 +80,18 @@ class Prestamo
 
         try {
             if (!$this->usuarioActivo($documento)) {
-                throw new Exception('Tu usuario no está activo.');
+                throw new Exception('El usuario no existe, no está activo o no tiene rol aprendiz.');
             }
 
             if ($this->tieneActivo($documento)) {
-                throw new Exception('Ya tienes un préstamo activo o pendiente.');
+                throw new Exception('El aprendiz ya tiene un préstamo activo o pendiente.');
             }
 
             $equipo = $this->equipos->obtenerDisponible();
 
             if ($equipo) {
                 $serial = (string) $equipo['serial_pc'];
-                $this->equipos->cambiarEstado($serial, 'separado por turno');
+                $this->equipos->cambiarEstado($serial, 'prestado');
                 $this->insertar($documento, $serial, 'pendiente', $horas, $turno);
                 $resultado = 'asignado';
             } else {
@@ -102,7 +102,7 @@ class Prestamo
                 }
 
                 if (!$this->cola->agregar($serial, $documento)) {
-                    throw new Exception('Ya estás en la cola de espera de ese equipo.');
+                    throw new Exception('El aprendiz ya está en la cola de espera de ese equipo.');
                 }
 
                 $resultado = 'en_cola';
@@ -223,9 +223,14 @@ class Prestamo
 
     private function usuarioActivo(int $documento): bool
     {
-        $sql = "SELECT estado_apre FROM usuario WHERE documento = " . (int) $documento;
-        $estado = $this->pdo->query($sql)->fetchColumn();
-        return $estado === 'activo';
+        $sql = "SELECT 1
+                  FROM usuario u
+                  INNER JOIN rol r ON r.id_rol = u.id_rol
+                 WHERE u.documento = " . (int) $documento . "
+                   AND u.estado_apre = 'activo'
+                   AND LOWER(r.nombre_rol) = 'aprendiz'
+                 LIMIT 1";
+        return (bool) $this->pdo->query($sql)->fetchColumn();
     }
 
     private function equipoConPrestamoActivo(): ?string
@@ -267,7 +272,7 @@ class Prestamo
             return;
         }
 
-        $this->equipos->cambiarEstado($serial, 'separado por turno');
+        $this->equipos->cambiarEstado($serial, 'prestado');
         $this->insertar((int) $siguiente['documento'], $serial, 'pendiente', 1, null);
 
         $idCola = (int) $siguiente['id_cola'];
