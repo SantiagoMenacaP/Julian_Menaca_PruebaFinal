@@ -97,13 +97,18 @@ $cantidadImportada = (int) ($_GET['n'] ?? 0);
                         <?php endif; ?>
                     </td>
                     <td>
-                        <?php if ($totalMultas > 0): ?>
-                        <span class="text-danger fw-semibold">
-                            $ <?= htmlspecialchars(number_format($totalMultas, 0, ',', '.')) ?>
-                        </span>
-                        <?php else: ?>
-                        <span class="text-muted-soft">Sin multas</span>
-                        <?php endif; ?>
+                        <a href="index.php?action=multas_index&documento=<?= (int) $usuario['documento'] ?>"
+                           class="text-decoration-none"
+                           title="Ver detalle de multas">
+                            <?php if ($totalMultas > 0): ?>
+                            <span class="text-danger fw-semibold">
+                                $ <?= htmlspecialchars(number_format($totalMultas, 0, ',', '.')) ?>
+                            </span>
+                            <?php else: ?>
+                            <span class="text-muted-soft">Sin multas</span>
+                            <?php endif; ?>
+                            <span class="d-block text-muted-soft small">Ver detalle</span>
+                        </a>
                     </td>
                     <td class="text-end">
                         <div class="d-flex flex-wrap justify-content-end gap-2">

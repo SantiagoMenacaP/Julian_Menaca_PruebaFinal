@@ -14,6 +14,7 @@ require_once __DIR__ . '/controllers/AuthController.php';
 require_once __DIR__ . '/controllers/UsuarioController.php';
 require_once __DIR__ . '/controllers/EquipoController.php';
 require_once __DIR__ . '/controllers/PrestamoController.php';
+require_once __DIR__ . '/controllers/MultaController.php';
 
 $pdo = (new Database())->conectar();
 
@@ -28,6 +29,7 @@ $authController      = new AuthController($usuarioModel);
 $usuariosController  = new UsuarioController($usuarioModel, $multasModel, $catalogosModel);
 $equiposController   = new EquipoController($equiposModel, $catalogosModel);
 $prestamosController = new PrestamoController($prestamoModel, $usuarioModel, $colaModel);
+$multasController    = new MultaController($multasModel, $usuarioModel);
 
 $action = $_GET['action'] ?? 'login';
 
@@ -69,6 +71,10 @@ switch ($action) {
         break;
     case 'usuarios_eliminar':
         $usuariosController->eliminar();
+        break;
+
+    case 'multas_index':
+        $multasController->index();
         break;
 
     case 'equipos_index':
