@@ -1,8 +1,7 @@
 <?php
 
 /**
- * Consultas sin placeholders.
- * Los textos se escapan con addslashes() y los numéricos se castean.
+ * Consultas con sentencias preparadas de PDO.
  */
 class Usuario
 {
@@ -29,8 +28,10 @@ class Usuario
                        r.nombre_rol AS rol
                   FROM usuario u
                   INNER JOIN rol r ON r.id_rol = u.id_rol
-                 WHERE u.correo_apre = " . $this->texto($correo);
-        return $this->pdo->query($sql)->fetch();
+                 WHERE u.correo_apre = ?";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([$correo]);
+        return $stmt->fetch();
     }
 
     public function listar()
@@ -42,7 +43,9 @@ class Usuario
                   INNER JOIN rol r ON r.id_rol = u.id_rol
                   LEFT JOIN formacion f ON f.ficha = u.ficha
                  ORDER BY u.nombres_aprendiz";
-        return $this->pdo->query($sql)->fetchAll();
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute();
+        return $stmt->fetchAll();
     }
 
     public function obtenerPorDocumento(int $documento)
@@ -53,28 +56,33 @@ class Usuario
                   FROM usuario u
                   INNER JOIN rol r ON r.id_rol = u.id_rol
                   LEFT JOIN formacion f ON f.ficha = u.ficha
-                 WHERE u.documento = " . (int) $documento;
-        return $this->pdo->query($sql)->fetch();
+                 WHERE u.documento = ?";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([$documento]);
+        return $stmt->fetch();
     }
 
     public function existeCorreo(string $correo, ?int $exceptoDocumento = null): bool
     {
-        $sql = "SELECT 1 FROM usuario
-                 WHERE correo_apre = " . $this->texto($correo);
+        $sql = "SELECT 1 FROM usuario WHERE correo_apre = ?";
+        $parametros = [$correo];
 
         if ($exceptoDocumento !== null) {
-            $sql .= " AND documento <> " . (int) $exceptoDocumento;
+            $sql .= " AND documento <> ?";
+            $parametros[] = $exceptoDocumento;
         }
 
-        return (bool) $this->pdo->query($sql . " LIMIT 1")->fetchColumn();
+        $stmt = $this->pdo->prepare($sql . " LIMIT 1");
+        $stmt->execute($parametros);
+        return (bool) $stmt->fetchColumn();
     }
 
     public function existeDocumento(int $documento): bool
     {
-        $sql = "SELECT 1 FROM usuario
-                 WHERE documento = " . (int) $documento . "
-                 LIMIT 1";
-        return (bool) $this->pdo->query($sql)->fetchColumn();
+        $sql = "SELECT 1 FROM usuario WHERE documento = ? LIMIT 1";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([$documento]);
+        return (bool) $stmt->fetchColumn();
     }
 
     /**
@@ -90,6 +98,13 @@ class Usuario
         $this->pdo->beginTransaction();
 
         try {
+            $stmt = $this->pdo->prepare(
+                "INSERT INTO usuario
+                    (documento, nombres_aprendiz, correo_apre, hash_contrasena,
+                     tel_apre, id_rol, estado_apre, ficha)
+                 VALUES (?, ?, ?, ?, ?, ?, 'activo', ?)"
+            );
+
             foreach ($filas as $numero => $fila) {
                 $documento = (int) ($fila['documento'] ?? 0);
                 $nombre    = trim($fila['nombres_aprendiz'] ?? '');
@@ -117,20 +132,15 @@ class Usuario
                     );
                 }
 
-                $sql = "INSERT INTO usuario
-                            (documento, nombres_aprendiz, correo_apre, hash_contrasena,
-                             tel_apre, id_rol, estado_apre, ficha)
-                        VALUES
-                            (" . (int) $documento . ",
-                             " . $this->texto($nombre) . ",
-                             " . $this->texto($correo) . ",
-                             " . $this->texto(password_hash($password, PASSWORD_DEFAULT)) . ",
-                             " . ($telefono !== '' ? $this->texto($telefono) : 'NULL') . ",
-                             " . (int) $idRol . ",
-                             'activo',
-                             " . ($ficha !== '' ? (int) $ficha : 'NULL') . ")";
-
-                $this->pdo->exec($sql);
+                $stmt->execute([
+                    $documento,
+                    $nombre,
+                    $correo,
+                    password_hash($password, PASSWORD_DEFAULT),
+                    $telefono !== '' ? $telefono : null,
+                    $idRol,
+                    $ficha !== '' ? (int) $ficha : null,
+                ]);
                 $insertados++;
             }
 
@@ -146,26 +156,35 @@ class Usuario
     public function actualizar(int $documento): bool
     {
         $sql = "UPDATE usuario
-                   SET nombres_aprendiz = " . $this->texto($this->nombres_aprendiz) . ",
-                       correo_apre = " . $this->texto($this->correo_apre) . ",
-                       tel_apre = " . ($this->tel_apre !== null && $this->tel_apre !== ''
-                                        ? $this->texto($this->tel_apre)
-                                        : 'NULL') . ",
-                       estado_apre = " . $this->texto($this->estado_apre) . ",
-                       ficha = " . ($this->ficha !== null ? (int) $this->ficha : 'NULL');
+                   SET nombres_aprendiz = ?,
+                       correo_apre = ?,
+                       tel_apre = ?,
+                       estado_apre = ?,
+                       ficha = ?";
+        $parametros = [
+            $this->nombres_aprendiz,
+            $this->correo_apre,
+            $this->tel_apre !== '' ? $this->tel_apre : null,
+            $this->estado_apre,
+            $this->ficha,
+        ];
 
         if ($this->hash_contrasena !== '') {
-            $sql .= ", hash_contrasena = " . $this->texto($this->hash_contrasena);
+            $sql .= ", hash_contrasena = ?";
+            $parametros[] = $this->hash_contrasena;
         }
 
-        $sql .= " WHERE documento = " . (int) $documento;
-        return $this->pdo->exec($sql) !== false;
+        $sql .= " WHERE documento = ?";
+        $parametros[] = $documento;
+
+        $stmt = $this->pdo->prepare($sql);
+        return $stmt->execute($parametros);
     }
 
     public function eliminar(int $documento): bool
     {
-        $sql = "DELETE FROM usuario WHERE documento = " . (int) $documento;
-        return $this->pdo->exec($sql) !== false;
+        $stmt = $this->pdo->prepare("DELETE FROM usuario WHERE documento = ?");
+        return $stmt->execute([$documento]);
     }
 
     private function idRolAprendiz(): int
@@ -173,17 +192,14 @@ class Usuario
         $sql = "SELECT id_rol FROM rol
                  WHERE LOWER(nombre_rol) = 'aprendiz'
                  LIMIT 1";
-        $idRol = $this->pdo->query($sql)->fetchColumn();
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute();
+        $idRol = $stmt->fetchColumn();
 
         if ($idRol === false) {
             throw new RuntimeException("No existe el rol 'aprendiz' en la tabla rol.");
         }
 
         return (int) $idRol;
-    }
-
-    private function texto(string $valor): string
-    {
-        return "'" . addslashes($valor) . "'";
     }
 }

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Consultas de catálogos sin placeholders.
+ * Consultas de catálogos con sentencias preparadas de PDO.
  */
 class Catalogo
 {
@@ -17,7 +17,9 @@ class Catalogo
         $sql = "SELECT id_tipo_pc, nom_tipo_pc
                   FROM tipo_pc
                  ORDER BY nom_tipo_pc";
-        return $this->pdo->query($sql)->fetchAll();
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute();
+        return $stmt->fetchAll();
     }
 
     public function listarAmbientes()
@@ -25,7 +27,9 @@ class Catalogo
         $sql = "SELECT id_ambiente, nom_ambiente
                   FROM ambiente
                  ORDER BY nom_ambiente";
-        return $this->pdo->query($sql)->fetchAll();
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute();
+        return $stmt->fetchAll();
     }
 
     public function listarFormaciones()
@@ -36,6 +40,8 @@ class Catalogo
                   INNER JOIN nivel_formacion n ON n.id_nivel_forma = f.id_nivel_forma
                   INNER JOIN ambiente a ON a.id_ambiente = f.id_ambiente
                  ORDER BY f.ficha";
-        return $this->pdo->query($sql)->fetchAll();
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute();
+        return $stmt->fetchAll();
     }
 }

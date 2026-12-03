@@ -1,5 +1,8 @@
 <?php
 
+/**
+ * Consultas con sentencias preparadas de PDO.
+ */
 class Multa
 {
     private PDO $pdo;
@@ -19,7 +22,9 @@ class Multa
                   INNER JOIN prestamo p ON p.id_prestamo = m.id_prestamo
                   INNER JOIN usuario u ON u.documento = p.documento
                  ORDER BY m.id_multa DESC";
-        return $this->pdo->query($sql)->fetchAll();
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute();
+        return $stmt->fetchAll();
     }
 
     public function listarPorUsuario(int $documento)
@@ -28,9 +33,11 @@ class Multa
                        m.total_multa, m.fecha_gen, p.serial_pc
                   FROM multa m
                   INNER JOIN prestamo p ON p.id_prestamo = m.id_prestamo
-                 WHERE p.documento = " . (int) $documento . "
+                 WHERE p.documento = ?
                  ORDER BY m.id_multa DESC";
-        return $this->pdo->query($sql)->fetchAll();
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([$documento]);
+        return $stmt->fetchAll();
     }
 
     public function obtenerPorPrestamo(int $idPrestamo)
@@ -38,9 +45,11 @@ class Multa
         $sql = "SELECT id_multa, id_prestamo, h_normales, h_fds,
                        total_multa, fecha_gen
                   FROM multa
-                 WHERE id_prestamo = " . (int) $idPrestamo . "
+                 WHERE id_prestamo = ?
                  LIMIT 1";
-        return $this->pdo->query($sql)->fetch();
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([$idPrestamo]);
+        return $stmt->fetch();
     }
 
     public function totalPorUsuario(int $documento): float
@@ -48,7 +57,9 @@ class Multa
         $sql = "SELECT COALESCE(SUM(m.total_multa), 0)
                   FROM multa m
                   INNER JOIN prestamo p ON p.id_prestamo = m.id_prestamo
-                 WHERE p.documento = " . (int) $documento;
-        return (float) $this->pdo->query($sql)->fetchColumn();
+                 WHERE p.documento = ?";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([$documento]);
+        return (float) $stmt->fetchColumn();
     }
 }

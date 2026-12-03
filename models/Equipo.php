@@ -1,8 +1,7 @@
 <?php
 
 /**
- * Consultas sin placeholders.
- * Los textos se escapan con addslashes() y los numéricos se castean.
+ * Consultas con sentencias preparadas de PDO.
  */
 class Equipo
 {
@@ -31,7 +30,9 @@ class Equipo
                   INNER JOIN tipo_pc t ON t.id_tipo_pc = e.id_tipo_pc
                   INNER JOIN ambiente a ON a.id_ambiente = e.id_ambiente
                  ORDER BY e.serial_pc";
-        return $this->pdo->query($sql)->fetchAll();
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute();
+        return $stmt->fetchAll();
     }
 
     public function obtenerPorSerial(string $serial)
@@ -42,40 +43,52 @@ class Equipo
                   FROM equipos e
                   INNER JOIN tipo_pc t ON t.id_tipo_pc = e.id_tipo_pc
                   INNER JOIN ambiente a ON a.id_ambiente = e.id_ambiente
-                 WHERE e.serial_pc = " . $this->texto($serial);
-        return $this->pdo->query($sql)->fetch();
+                 WHERE e.serial_pc = ?";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([$serial]);
+        return $stmt->fetch();
     }
 
     public function guardar(): bool
     {
         $sql = "INSERT INTO equipos
                     (serial_pc, id_tipo_pc, marca_pc, estado_pc, model_pc, id_ambiente)
-                VALUES
-                    (" . $this->texto($this->serial_pc) . ",
-                     " . (int) $this->id_tipo_pc . ",
-                     " . $this->texto($this->marca_pc) . ",
-                     " . $this->texto($this->estado_pc) . ",
-                     " . $this->texto($this->model_pc) . ",
-                     " . (int) $this->id_ambiente . ")";
-        return $this->pdo->exec($sql) !== false;
+                VALUES (?, ?, ?, ?, ?, ?)";
+        $stmt = $this->pdo->prepare($sql);
+        return $stmt->execute([
+            $this->serial_pc,
+            $this->id_tipo_pc,
+            $this->marca_pc,
+            $this->estado_pc,
+            $this->model_pc,
+            $this->id_ambiente,
+        ]);
     }
 
     public function actualizar(string $serial): bool
     {
         $sql = "UPDATE equipos
-                   SET id_tipo_pc = " . (int) $this->id_tipo_pc . ",
-                       marca_pc = " . $this->texto($this->marca_pc) . ",
-                       estado_pc = " . $this->texto($this->estado_pc) . ",
-                       model_pc = " . $this->texto($this->model_pc) . ",
-                       id_ambiente = " . (int) $this->id_ambiente . "
-                 WHERE serial_pc = " . $this->texto($serial);
-        return $this->pdo->exec($sql) !== false;
+                   SET id_tipo_pc = ?,
+                       marca_pc = ?,
+                       estado_pc = ?,
+                       model_pc = ?,
+                       id_ambiente = ?
+                 WHERE serial_pc = ?";
+        $stmt = $this->pdo->prepare($sql);
+        return $stmt->execute([
+            $this->id_tipo_pc,
+            $this->marca_pc,
+            $this->estado_pc,
+            $this->model_pc,
+            $this->id_ambiente,
+            $serial,
+        ]);
     }
 
     public function eliminar(string $serial): bool
     {
-        $sql = "DELETE FROM equipos WHERE serial_pc = " . $this->texto($serial);
-        return $this->pdo->exec($sql) !== false;
+        $stmt = $this->pdo->prepare("DELETE FROM equipos WHERE serial_pc = ?");
+        return $stmt->execute([$serial]);
     }
 
     /**
@@ -90,7 +103,9 @@ class Equipo
                  ORDER BY serial_pc
                  LIMIT 1
                    FOR UPDATE";
-        return $this->pdo->query($sql)->fetch();
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute();
+        return $stmt->fetch();
     }
 
     public function cambiarEstado(string $serial, string $estado): bool
@@ -99,14 +114,7 @@ class Equipo
             throw new InvalidArgumentException('Estado de equipo no válido.');
         }
 
-        $sql = "UPDATE equipos
-                   SET estado_pc = " . $this->texto($estado) . "
-                 WHERE serial_pc = " . $this->texto($serial);
-        return $this->pdo->exec($sql) !== false;
-    }
-
-    private function texto(string $valor): string
-    {
-        return "'" . addslashes($valor) . "'";
+        $stmt = $this->pdo->prepare("UPDATE equipos SET estado_pc = ? WHERE serial_pc = ?");
+        return $stmt->execute([$estado, $serial]);
     }
 }

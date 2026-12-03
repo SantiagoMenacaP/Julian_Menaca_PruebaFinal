@@ -3,7 +3,6 @@
 <?php
 $documento = $documento ?? '';
 $horas = $_POST['horas_soli'] ?? '';
-$turno = (string) ($_POST['turno'] ?? '');
 ?>
 
 <div class="page-header">
@@ -21,10 +20,6 @@ $turno = (string) ($_POST['turno'] ?? '');
 <?php elseif (isset($_GET['ok']) && $_GET['ok'] === '1'): ?>
 <div class="alert alert-success alert-auto" role="alert">
     Préstamo solicitado correctamente. El equipo quedó pendiente de aprobación.
-</div>
-<?php elseif (isset($_GET['ok']) && $_GET['ok'] === '4'): ?>
-<div class="alert alert-warning alert-auto" role="alert">
-    No hay equipos disponibles en este momento. El aprendiz quedó registrado en la cola de espera.
 </div>
 <?php endif; ?>
 
@@ -62,16 +57,6 @@ $turno = (string) ($_POST['turno'] ?? '');
                                required>
                     </div>
 
-                    <div class="mb-4">
-                        <label for="turno" class="form-label">Turno <span class="text-muted-soft">(opcional)</span></label>
-                        <select class="form-select" id="turno" name="turno">
-                            <option value="">Sin turno</option>
-                            <option value="1" <?= $turno === '1' ? 'selected' : '' ?>>Mañana</option>
-                            <option value="2" <?= $turno === '2' ? 'selected' : '' ?>>Tarde</option>
-                            <option value="3" <?= $turno === '3' ? 'selected' : '' ?>>Noche</option>
-                        </select>
-                    </div>
-
                     <div class="d-flex flex-wrap gap-2">
                         <button type="submit" class="btn btn-success">
                             Solicitar préstamo
@@ -89,7 +74,7 @@ $turno = (string) ($_POST['turno'] ?? '');
                 <ol class="mb-3 ps-3">
                     <li class="mb-2">Se valida el documento y que el aprendiz esté activo.</li>
                     <li class="mb-2">Se asigna automáticamente un equipo disponible.</li>
-                    <li class="mb-2">Si no hay equipos disponibles, el aprendiz entra a la cola de espera.</li>
+                    <li class="mb-2">Si no hay equipos disponibles, se muestra un mensaje y no se registra la solicitud.</li>
                     <li>El préstamo queda pendiente hasta que se apruebe o rechace desde el listado de préstamos.</li>
                 </ol>
                 <p class="mb-0 text-muted-soft">

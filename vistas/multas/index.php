@@ -37,6 +37,10 @@ foreach ($multas as $multa) {
 </div>
 <?php endif; ?>
 
+<div class="alert alert-secondary" role="alert">
+    Regla de cálculo: se cobra cada hora iniciada después de la fecha límite. Horas de lunes a viernes: $20.000. Horas de sábado y domingo: $10.000.
+</div>
+
 <div class="row g-3 mb-4">
     <div class="col-md-4">
         <div class="card h-100">

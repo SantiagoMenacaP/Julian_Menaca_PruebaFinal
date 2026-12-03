@@ -7,7 +7,6 @@ require_once __DIR__ . '/config/mailer.php';
 require_once __DIR__ . '/models/Usuario.php';
 require_once __DIR__ . '/models/Equipo.php';
 require_once __DIR__ . '/models/Prestamo.php';
-require_once __DIR__ . '/models/ColaEspera.php';
 require_once __DIR__ . '/models/Multa.php';
 require_once __DIR__ . '/models/Catalogo.php';
 require_once __DIR__ . '/controllers/AuthController.php';
@@ -20,15 +19,14 @@ $pdo = (new Database())->conectar();
 
 $usuarioModel  = new Usuario($pdo);
 $equiposModel  = new Equipo($pdo);
-$colaModel     = new ColaEspera($pdo);
 $multasModel   = new Multa($pdo);
 $catalogosModel = new Catalogo($pdo);
-$prestamoModel = new Prestamo($pdo, $equiposModel, $colaModel);
+$prestamoModel = new Prestamo($pdo, $equiposModel);
 
 $authController      = new AuthController($usuarioModel);
 $usuariosController  = new UsuarioController($usuarioModel, $multasModel, $catalogosModel);
 $equiposController   = new EquipoController($equiposModel, $catalogosModel);
-$prestamosController = new PrestamoController($prestamoModel, $usuarioModel, $colaModel);
+$prestamosController = new PrestamoController($prestamoModel, $usuarioModel);
 $multasController    = new MultaController($multasModel, $usuarioModel);
 
 $action = $_GET['action'] ?? 'login';
@@ -104,6 +102,9 @@ switch ($action) {
         break;
     case 'prestamos_rechazar':
         $prestamosController->rechazar();
+        break;
+    case 'prestamos_eliminar':
+        $prestamosController->eliminar();
         break;
     case 'prestamos_devolver':
         $prestamosController->devolver();

@@ -4,19 +4,16 @@ class PrestamoController
 {
     private Prestamo $model;
     private Usuario $usuarios;
-    private ColaEspera $cola;
 
-    public function __construct(Prestamo $model, Usuario $usuarios, ColaEspera $cola)
+    public function __construct(Prestamo $model, Usuario $usuarios)
     {
         $this->model = $model;
         $this->usuarios = $usuarios;
-        $this->cola = $cola;
     }
 
     public function index()
     {
         $prestamos = $this->model->listar();
-        $cola = $this->cola->listar();
         require __DIR__ . '/../vistas/prestamos/index.php';
     }
 
@@ -31,8 +28,6 @@ class PrestamoController
         $documento = trim($_POST['documento'] ?? '');
         $documentoId = filter_var($documento, FILTER_VALIDATE_INT);
         $horas = filter_input(INPUT_POST, 'horas_soli', FILTER_VALIDATE_INT);
-        $turno = filter_input(INPUT_POST, 'turno', FILTER_VALIDATE_INT);
-        $turno = ($turno === false || $turno === null) ? null : (int) $turno;
         $error = null;
 
         if ($documentoId === false || $documentoId < 1) {
@@ -59,8 +54,8 @@ class PrestamoController
         }
 
         try {
-            $resultado = $this->model->solicitarAutomatico((int) $documentoId, (int) $horas, $turno);
-            header('Location: index.php?action=prestamos_solicitar&ok=' . ($resultado === 'en_cola' ? 4 : 1));
+            $this->model->solicitarAutomatico((int) $documentoId, (int) $horas);
+            header('Location: index.php?action=prestamos_solicitar&ok=1');
             exit;
         } catch (Throwable $e) {
             $error = $e->getMessage();
@@ -78,10 +73,8 @@ class PrestamoController
         }
 
         try {
-            $prestamo = $this->model->obtenerPorId($id);
             $datos = $this->model->aprobar($id);
-            $equipo = $prestamo ? trim($prestamo['marca_pc'] . ' ' . $prestamo['model_pc']) : null;
-            $correoEnviado = $this->notificar($datos['correo'], $datos['nombre'], 'aprobado', $equipo);
+            $correoEnviado = $this->notificar($datos['correo'], $datos['nombre'], 'aprobado', $datos);
 
             header('Location: index.php?action=prestamos_index&ok=2&correo=' . ($correoEnviado ? 1 : 0));
             exit;
@@ -101,15 +94,32 @@ class PrestamoController
         }
 
         try {
-            $prestamo = $this->model->obtenerPorId($id);
             $datos = $this->model->rechazar($id);
-            $equipo = $prestamo ? trim($prestamo['marca_pc'] . ' ' . $prestamo['model_pc']) : null;
-            $correoEnviado = $this->notificar($datos['correo'], $datos['nombre'], 'rechazado', $equipo);
+            $correoEnviado = $this->notificar($datos['correo'], $datos['nombre'], 'rechazado', $datos);
 
             header('Location: index.php?action=prestamos_index&ok=3&correo=' . ($correoEnviado ? 1 : 0));
             exit;
         } catch (Throwable $e) {
             header('Location: index.php?action=prestamos_index&ok=0');
+            exit;
+        }
+    }
+
+    public function eliminar()
+    {
+        $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+
+        if (!$id) {
+            header('Location: index.php?action=prestamos_index');
+            exit;
+        }
+
+        try {
+            $this->model->eliminar($id);
+            header('Location: index.php?action=prestamos_index&ok=4');
+            exit;
+        } catch (Throwable $e) {
+            header('Location: index.php?action=prestamos_index&ok=6');
             exit;
         }
     }
@@ -168,10 +178,10 @@ class PrestamoController
         }
     }
 
-    private function notificar(string $correo, string $nombre, string $decision, ?string $equipo): bool
+    private function notificar(string $correo, string $nombre, string $decision, array $prestamo): bool
     {
         try {
-            notificarDecision($correo, $nombre, $decision, $equipo);
+            notificarDecision($correo, $nombre, $decision, $prestamo);
             return true;
         } catch (Throwable $e) {
             return false;

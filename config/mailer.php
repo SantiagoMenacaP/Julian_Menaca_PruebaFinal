@@ -22,23 +22,54 @@ function crearMailer(): PHPMailer
     $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
     $mail->Port       = (int) (getenv('SMTP_PORT') ?: 587);
     $mail->CharSet    = 'UTF-8';
+    $mail->Timeout    = 20;
     $mail->setFrom(SMTP_USUARIO, 'Sistema de Préstamo de Equipos');
 
     return $mail;
 }
 
-function notificarDecision(string $correo, string $nombre, string $decision, ?string $equipo = null): void
+function construirCuerpoNotificacion(string $nombre, string $decision, array $prestamo): string
+{
+    $aprobado = $decision === 'aprobado';
+    $equipo = trim((string) ($prestamo['marca_pc'] ?? '') . ' ' . (string) ($prestamo['model_pc'] ?? ''));
+    $serial = (string) ($prestamo['serial_pc'] ?? '');
+    $documento = (string) ($prestamo['documento'] ?? '');
+    $horas = (string) ($prestamo['horas_soli'] ?? '');
+    $fechaPrestamo = !empty($prestamo['fecha_prestamo'])
+        ? date('d/m/Y H:i', strtotime((string) $prestamo['fecha_prestamo']))
+        : 'No registrada';
+    $fechaLimite = !empty($prestamo['fecha_limite'])
+        ? date('d/m/Y H:i', strtotime((string) $prestamo['fecha_limite']))
+        : 'No registrada';
+
+    $lineas = [
+        "Hola {$nombre}:",
+        '',
+        'Tu solicitud de préstamo fue ' . ($aprobado ? 'APROBADA' : 'RECHAZADA') . '.',
+        '',
+        'Datos de la solicitud:',
+        "- Documento: {$documento}",
+        "- Equipo: {$serial}" . ($equipo !== '' ? " ({$equipo})" : ''),
+        "- Horas solicitadas: {$horas}",
+        "- Fecha de solicitud: {$fechaPrestamo}",
+        "- Fecha límite: {$fechaLimite}",
+        '- Decisión: ' . ($aprobado ? 'APROBADA' : 'RECHAZADA'),
+        '',
+        $aprobado
+            ? 'El equipo queda asignado a tu préstamo. Recuerda devolverlo antes de la fecha límite.'
+            : 'El equipo no fue asignado. Puedes realizar una nueva solicitud cuando lo necesites.',
+    ];
+
+    return implode("\n", $lineas);
+}
+
+function notificarDecision(string $correo, string $nombre, string $decision, array $prestamo = []): void
 {
     $aprobado = $decision === 'aprobado';
 
-    $asunto = $aprobado ? 'Préstamo aprobado' : 'Préstamo rechazado';
-    $cuerpo = $aprobado
-        ? "Hola {$nombre}:\n\nTu préstamo" . ($equipo !== null ? " del equipo {$equipo}" : '') . " fue aprobado."
-        : "Hola {$nombre}:\n\nTu préstamo" . ($equipo !== null ? " del equipo {$equipo}" : '') . " fue rechazado.";
-
     $mail = crearMailer();
     $mail->addAddress($correo, $nombre);
-    $mail->Subject = $asunto;
-    $mail->Body    = $cuerpo;
+    $mail->Subject = $aprobado ? 'Préstamo aprobado' : 'Préstamo rechazado';
+    $mail->Body    = construirCuerpoNotificacion($nombre, $decision, $prestamo);
     $mail->send();
 }
